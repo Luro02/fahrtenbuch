@@ -4,7 +4,6 @@ use std::str::FromStr;
 
 use serde::{de, Deserialize};
 use serde::{ser, Serialize};
-use sqlx::database::{HasArguments, HasValueRef};
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Username(String);
@@ -57,8 +56,8 @@ where
 {
     fn encode_by_ref(
         &self,
-        buf: &mut <DB as HasArguments<'q>>::ArgumentBuffer,
-    ) -> sqlx::encode::IsNull {
+        buf: &mut <DB as sqlx::Database>::ArgumentBuffer,
+    ) -> Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
         self.0.encode_by_ref(buf)
     }
 }
@@ -68,7 +67,7 @@ where
     String: sqlx::Decode<'r, DB>,
 {
     fn decode(
-        value: <DB as HasValueRef<'r>>::ValueRef,
+        value: <DB as sqlx::Database>::ValueRef<'r>,
     ) -> Result<Self, Box<dyn Error + Sync + Send>> {
         let string = String::decode(value)?;
         Ok(Self(string))

@@ -1,7 +1,6 @@
 use std::collections::HashSet;
 
 use axum::Json;
-use axum_messages::Messages;
 
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
@@ -150,10 +149,9 @@ async fn query_add_trip(db: &SqlitePool, data: TripData) -> anyhow::Result<()> {
 
 pub async fn add_trip(
     auth_session: AuthSession,
-    _messages: Messages,
     Json(data): Json<TripData>,
 ) -> ApiResult<Option<()>> {
-    match query_add_trip(auth_session.backend.db().await, data).await {
+    match query_add_trip(auth_session.backend().db().await, data).await {
         Ok(_) => ApiResult::empty(),
         Err(e) => ApiResult::error(format!("Failed to add_trip: {:?}", e)),
     }

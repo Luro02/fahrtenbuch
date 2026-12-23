@@ -6,38 +6,32 @@ edition = "2021"
 [dependencies]
 tokio = { version = "1", features = ["full"] }
 
-axum = "0.7"
-axum-login = "0.15"
-axum-messages = "0.6.0"
+axum = "0.8"
+axum-extra = { version = "0.12", features = ["query"] }
+axum-login = "0.19"
 
-tower-sessions = { version = "0.12", default-features = false, features = [
+tower-sessions = { version = "0.15", default-features = false, features = [
     "signed",
 ] }
-tower-sessions-sqlx-store = { version = "0.12", features = ["sqlite"] }
-tower-http = { version = "0.5", features = ["cors", "trace"] }
+tower-sessions-sqlx-store = { version = "0.16", features = ["sqlite"] }
+tower-http = { version = "0.7", features = ["cors", "trace"] }
 
-async-trait = "0.1"
-http = "1"
-
-sqlx = { version = "0.7", features = [
+sqlx = { version = "0.9", features = [
     "runtime-tokio",
-    "tls-rustls",
     "sqlite",
-    "time",
     "chrono",
 ] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1" }
 
-pretty_env_logger = "0.5"
+pretty_env_logger = "0.6"
 log = { version = "0.4" }
 anyhow = "1.0"
-color-backtrace = "0.6"
+color-backtrace = "0.7"
 
-password-auth = "1.0.0"
+password-auth = "2"
 time = "0.3"
-tower = "0.4"
-thiserror = "1.0"
+thiserror = "2"
 chrono = { version = "0.4", features = ["serde"] }
 num-traits = "0.2"
 

@@ -54,38 +54,27 @@ where
     vec
 }
 
-pub trait SqlBuilderExt<'args, DB: sqlx::Database> {
-    /// Add a constraint to the query that the field must be in the given values.
+pub trait SqlBuilderExt<DB: sqlx::Database> {
+    /// Push the condition `field in (values...)`.
     ///
-    /// If the given values are empty, this method does nothing.
+    /// If the given values are empty, the condition matches nothing.
     fn push_in<T>(&mut self, field: &str, values: impl IntoIterator<Item = T>) -> &mut Self
     where
-        T: 'args + Encode<'args, DB> + Send + sqlx::Type<DB>;
+        T: for<'q> Encode<'q, DB> + Send + sqlx::Type<DB>;
 
     fn push_utc_bind(&mut self, field: DateTime<Utc>) -> &mut Self
     where
-        DateTime<Utc>: Encode<'args, DB> + Send + sqlx::Type<DB>;
+        DateTime<Utc>: for<'q> Encode<'q, DB> + Send + sqlx::Type<DB>;
 }
 
-impl<'args, DB: sqlx::Database> SqlBuilderExt<'args, DB> for QueryBuilder<'args, DB> {
+impl<DB: sqlx::Database> SqlBuilderExt<DB> for QueryBuilder<DB> {
     fn push_in<T>(&mut self, field: &str, values: impl IntoIterator<Item = T>) -> &mut Self
     where
-        T: 'args + Encode<'args, DB> + Send + sqlx::Type<DB>,
+        T: for<'q> Encode<'q, DB> + Send + sqlx::Type<DB>,
     {
-        let mut iterator = values.into_iter();
-        let first_value = iterator.next();
-        if first_value.is_none() {
-            // nothing to constrain
-            return self;
-        }
+        let mut separated = self.push(format!("{} in (", field)).separated(", ");
 
-        let mut separated = self.push(format!(" where {} in (", field)).separated(", ");
-
-        if let Some(value) = first_value {
-            separated.push_bind(value);
-        }
-
-        for value in iterator {
+        for value in values {
             separated.push_bind(value);
         }
 
@@ -96,7 +85,7 @@ impl<'args, DB: sqlx::Database> SqlBuilderExt<'args, DB> for QueryBuilder<'args,
 
     fn push_utc_bind(&mut self, field: DateTime<Utc>) -> &mut Self
     where
-        DateTime<Utc>: Encode<'args, DB> + Send + sqlx::Type<DB>,
+        DateTime<Utc>: for<'q> Encode<'q, DB> + Send + sqlx::Type<DB>,
     {
         self.push("datetime(").push_bind(field).push(", 'utc')")
     }

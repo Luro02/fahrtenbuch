@@ -1,4 +1,4 @@
-FROM rust:1.76.0-slim-bullseye AS build
+FROM rust:1.100-slim-trixie AS build
 
 # View app name in Cargo.toml
 ARG APP_NAME="fahrtenbuch-server"
@@ -19,14 +19,13 @@ RUN cargo build --locked --release
 RUN chmod +x ./target/release/$APP_NAME
 RUN cp ./target/release/$APP_NAME /bin/server
 
-FROM debian:bullseye-slim AS final
+FROM debian:trixie-slim AS final
 
-RUN adduser \
-    --disabled-password \
-    --gecos "" \
-    --home "/nonexistent" \
+RUN useradd \
+    --home-dir "/nonexistent" \
     --shell "/sbin/nologin" \
     --no-create-home \
+    --user-group \
     --uid "10001" \
     appuser
 USER appuser

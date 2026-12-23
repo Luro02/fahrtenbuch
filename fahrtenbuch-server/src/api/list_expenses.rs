@@ -1,8 +1,7 @@
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 
-use axum::extract::Query;
-use axum_messages::Messages;
+use axum_extra::extract::Query;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -70,11 +69,11 @@ async fn query_options(
     db: &SqlitePool,
     options: ListExpensesOptions,
 ) -> Result<Vec<Expense>, AuthBackendError> {
-    let mut builder = QueryBuilder::new("select * from expenses");
+    let mut builder = QueryBuilder::new("select * from expenses where true");
 
     if let Some(start) = options.start {
         builder
-            .push(" where datetime(created_at, 'utc') >= ")
+            .push(" and datetime(created_at, 'utc') >= ")
             .push_utc_bind(start);
     }
 
@@ -84,13 +83,18 @@ async fn query_options(
             .push_utc_bind(end);
     }
 
+    if !options.users.is_empty() {
+        builder
+            .push(" and id in (select expense_id from expense_users where ")
+            .push_in("user_id", options.users)
+            .push(")");
+    }
+
     let trip_entries: Vec<ExpenseEntry> = builder.build_query_as().fetch_all(db).await?;
 
-    let mut users_builder = QueryBuilder::new("select expense_id, user_id from expense_users");
+    let mut users_builder = QueryBuilder::new("select expense_id, user_id from expense_users where ");
 
-    users_builder
-        .push_in("expense_id", trip_entries.iter().map(|entry| entry.id))
-        .push_in("user_id", options.users);
+    users_builder.push_in("expense_id", trip_entries.iter().map(|entry| entry.id));
 
     // expense_id, users
     let mut expense_mapping: HashMap<i64, HashSet<i64>> = users_builder
@@ -122,11 +126,76 @@ async fn query_options(
 
 pub async fn list_expenses(
     auth_session: AuthSession,
-    _messages: Messages,
     Query(options): Query<ListExpensesOptions>,
 ) -> ApiResult<Vec<Expense>> {
-    match query_options(auth_session.backend.db().await, options).await {
+    match query_options(auth_session.backend().db().await, options).await {
         Ok(data) => ApiResult::ok(data),
         Err(e) => ApiResult::error(format!("Failed to list_expenses: {:?}", e)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use pretty_assertions::assert_eq;
+    use sqlx::sqlite::SqlitePoolOptions;
+
+    /// Lists the ids and users of everything matching the query string.
+    async fn list(query: &str) -> Vec<(i64, Vec<UserId>)> {
+        // every connection to `:memory:` opens its own database
+        let db = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        sqlx::migrate!().run(&db).await.unwrap();
+        sqlx::raw_sql(
+            "insert into users values (1, 'a', ''), (2, 'b', ''), (3, 'c', '');
+             insert into expenses values (1, '2024-03-01T10:00:00+00:00', 100, null),
+                 (2, '2024-03-03T10:00:00+00:00', 100, null),
+                 (3, '2024-03-05T10:00:00+00:00', 100, null);
+             insert into expense_users values (1, 1), (1, 2), (2, 2), (3, 3);",
+        )
+        .execute(&db)
+        .await
+        .unwrap();
+
+        let uri = format!("/?{query}").parse().unwrap();
+        let Query(options) = Query::try_from_uri(&uri).unwrap();
+
+        let mut result: Vec<_> = query_options(&db, options)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|entry| (entry.id, utils::sorted_vec(entry.users)))
+            .collect();
+        result.sort();
+        result
+    }
+
+    #[tokio::test]
+    async fn test_filters() {
+        let first = (1, vec![1, 2]);
+        let second = (2, vec![2]);
+        let third = (3, vec![3]);
+
+        for (query, expected) in [
+            ("", vec![&first, &second, &third]),
+            ("start=2024-03-02T00:00:00Z", vec![&second, &third]),
+            ("end=2024-03-04T00:00:00Z", vec![&first, &second]),
+            (
+                "start=2024-03-02T00:00:00Z&end=2024-03-04T00:00:00Z",
+                vec![&second],
+            ),
+            // the other users of a matching entry must still be listed
+            ("users=1", vec![&first]),
+            ("users=1&users=3", vec![&first, &third]),
+            ("end=2024-03-02T00:00:00Z&users=2", vec![&first]),
+            ("users=4", vec![]),
+        ] {
+            let expected: Vec<_> = expected.into_iter().cloned().collect();
+            assert_eq!(expected, list(query).await, "query: {query:?}");
+        }
     }
 }

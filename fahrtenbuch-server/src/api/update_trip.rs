@@ -1,7 +1,6 @@
 use std::collections::HashSet;
 
 use axum::Json;
-use axum_messages::Messages;
 
 use serde::Deserialize;
 use sqlx::SqlitePool;
@@ -50,7 +49,7 @@ async fn query_update_trip(db: &SqlitePool, data: TripData) -> anyhow::Result<()
         price: 0,
     };
 
-    current_trip.users = list_trip_users(db, [current_trip.id].into_iter(), vec![])
+    current_trip.users = list_trip_users(db, [current_trip.id].into_iter())
         .await?
         .into_iter()
         .map(|(_, user)| user)
@@ -170,10 +169,9 @@ async fn query_update_trip(db: &SqlitePool, data: TripData) -> anyhow::Result<()
 
 pub async fn update_trip(
     auth_session: AuthSession,
-    _messages: Messages,
     Json(data): Json<TripData>,
 ) -> ApiResult<Option<()>> {
-    match query_update_trip(auth_session.backend.db().await, data).await {
+    match query_update_trip(auth_session.backend().db().await, data).await {
         Ok(_) => ApiResult::empty(),
         Err(e) => ApiResult::error(format!("Failed to update trip: {:?}", e)),
     }

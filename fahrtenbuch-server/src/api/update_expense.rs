@@ -1,7 +1,6 @@
 use std::collections::HashSet;
 
 use axum::Json;
-use axum_messages::Messages;
 
 use serde::Deserialize;
 use sqlx::SqlitePool;
@@ -61,10 +60,9 @@ async fn query_update_expense(db: &SqlitePool, data: ExpenseData) -> anyhow::Res
 
 pub async fn update_expense(
     auth_session: AuthSession,
-    _messages: Messages,
     Json(data): Json<ExpenseData>,
 ) -> ApiResult<Option<()>> {
-    match query_update_expense(auth_session.backend.db().await, data).await {
+    match query_update_expense(auth_session.backend().db().await, data).await {
         Ok(_) => ApiResult::empty(),
         Err(e) => ApiResult::error(format!("Failed to update expense: {:?}", e)),
     }

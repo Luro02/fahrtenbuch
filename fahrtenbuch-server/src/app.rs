@@ -6,7 +6,6 @@ use axum_login::{
     tower_sessions::{ExpiredDeletion, Expiry, SessionManagerLayer},
     AuthManagerLayerBuilder,
 };
-use axum_messages::MessagesManagerLayer;
 use log::debug;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use sqlx::SqlitePool;
@@ -80,7 +79,6 @@ impl App {
             .merge(api::router())
             .route_layer(login_required!(AuthBackend, login_url = "/login"))
             .merge(auth::router())
-            .layer(MessagesManagerLayer)
             .layer(auth_layer)
             .layer(CorsLayer::new().allow_credentials(true))
             .layer(TraceLayer::new_for_http());

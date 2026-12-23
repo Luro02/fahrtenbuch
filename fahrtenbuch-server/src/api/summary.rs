@@ -1,7 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 
-use axum::extract::Query;
-use axum_messages::Messages;
+use axum_extra::extract::Query;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -91,12 +90,10 @@ fn calculate_payments(balances: HashMap<UserId, i64>) -> HashMap<UserId, HashMap
 
 pub async fn summary(
     auth_session: AuthSession,
-    messages: Messages,
     Query(SummaryOptions { start, end, user }): Query<SummaryOptions>,
 ) -> ApiResult<SummaryResult> {
     let trips = match list_trips(
         auth_session.clone(),
-        messages.clone(),
         Query(ListTripsOptions {
             start,
             end,
@@ -111,7 +108,6 @@ pub async fn summary(
 
     let expenses = match list_expenses(
         auth_session.clone(),
-        messages.clone(),
         Query(ListExpensesOptions {
             start,
             end,
@@ -124,7 +120,7 @@ pub async fn summary(
         ApiResult::Err(e) => return ApiResult::error(e.to_string()),
     };
 
-    let users = match list_users(auth_session, messages, Query(ListUsersOptions {})).await {
+    let users = match list_users(auth_session, Query(ListUsersOptions {})).await {
         ApiResult::Ok(data) => data,
         ApiResult::Err(e) => return ApiResult::error(e.to_string()),
     };

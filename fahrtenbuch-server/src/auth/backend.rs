@@ -1,4 +1,3 @@
-use async_trait::async_trait;
 use axum_login::AuthnBackend;
 use password_auth::verify_password;
 use serde::Deserialize;
@@ -81,7 +80,6 @@ pub enum AuthBackendError {
     UserAlreadyExists(Username),
 }
 
-#[async_trait]
 impl AuthnBackend for AuthBackend {
     type User = User;
     type Credentials = Credentials;
