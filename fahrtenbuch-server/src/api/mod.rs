@@ -8,6 +8,7 @@ mod add_trip;
 mod list_expenses;
 mod list_trips;
 mod list_users;
+mod price;
 mod summary;
 mod trip;
 mod update_expense;

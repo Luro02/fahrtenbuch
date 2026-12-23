@@ -615,7 +615,6 @@ dependencies = [
  "color-backtrace",
  "log",
  "map-macro",
- "num-traits",
  "password-auth",
  "pretty_assertions",
  "pretty_env_logger",

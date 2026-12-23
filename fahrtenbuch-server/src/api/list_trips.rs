@@ -8,6 +8,7 @@ use serde::Deserialize;
 use sqlx::prelude::FromRow;
 use sqlx::{QueryBuilder, SqlitePool};
 
+use crate::api::price::PriceHistory;
 use crate::api::trip::Trip;
 use crate::auth::{AuthBackendError, AuthSession, UserId};
 use crate::response::ApiResult;
@@ -32,8 +33,6 @@ pub struct TripEntry {
     pub end: i64,
     pub description: Option<String>,
 }
-
-const PRICE_PER_KM: f32 = 0.139;
 
 pub async fn list_trip_users(
     db: &SqlitePool,
@@ -86,6 +85,8 @@ async fn query_options(
                 map
             });
 
+    let prices = PriceHistory::load(db).await?;
+
     let mut result = Vec::new();
     for entry in trip_entries {
         let users = trip_mapping.remove(&entry.id).unwrap_or_default();
@@ -96,7 +97,7 @@ async fn query_options(
             end: entry.end as u64,
             description: entry.description,
             users,
-            price: (((entry.end as u64 - entry.start as u64) as f32 * PRICE_PER_KM) * 100.0) as u64,
+            price: prices.price((entry.end - entry.start) as u64, entry.created_at),
         });
     }
 

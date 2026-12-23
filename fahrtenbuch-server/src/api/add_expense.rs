@@ -25,19 +25,14 @@ async fn query_add_expense(db: &SqlitePool, data: ExpenseData) -> anyhow::Result
     }
 
     let created_at = data.created_at.unwrap_or_else(Utc::now);
-    sqlx::query("insert into expenses (created_at, amount, description) values (?, ?, ?)")
-        .bind(created_at)
-        .bind(data.amount as i64)
-        .bind(data.description)
-        .execute(db)
-        .await?;
-
-    let (expense_id,): (i64,) =
-        sqlx::query_as("select id from expenses where created_at = ? and amount = ?")
+    let expense_id =
+        sqlx::query("insert into expenses (created_at, amount, description) values (?, ?, ?)")
             .bind(created_at)
             .bind(data.amount as i64)
-            .fetch_one(db)
-            .await?;
+            .bind(data.description)
+            .execute(db)
+            .await?
+            .last_insert_rowid();
 
     for user_id in data.users {
         sqlx::query("insert into expense_users (expense_id, user_id) values (?, ?)")

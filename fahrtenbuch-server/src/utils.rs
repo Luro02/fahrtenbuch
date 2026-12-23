@@ -1,48 +1,31 @@
 use std::iter;
 
 use chrono::{DateTime, Utc};
-use num_traits::{AsPrimitive, NumAssign, PrimInt};
 use sqlx::{Encode, QueryBuilder};
 
-pub fn divide_equally<N: PrimInt + AsPrimitive<usize>>(amount: N, n: N) -> impl Iterator<Item = N> {
+pub fn divide_equally(amount: u64, n: u64) -> impl Iterator<Item = u64> {
     let part = amount / n;
     let remainder = amount % n;
 
-    iter::once(part + remainder)
-        .chain(iter::repeat(part).take((n - N::one()).to_usize().unwrap_or_default()))
+    iter::once(part + remainder).chain(iter::repeat_n(part, n as usize - 1))
 }
 
 /// Divides the `numerator` into `N` parts, sized proportionally to the
 /// `proportion` values in place. Returns the remainder.
 ///
 /// The smaller the proportion, the smaller the amount that has to be paid.
-pub fn divide_proportionally<N: PrimInt + NumAssign>(numerator: N, proportion: &mut [N]) -> N {
-    let total = {
-        let mut total = N::zero();
+pub fn divide_proportionally(numerator: u64, proportion: &mut [u64]) -> u64 {
+    let total: u64 = proportion.iter().sum();
 
-        for i in 0..proportion.len() {
-            total += proportion[i];
-        }
-
-        total
-    };
-
-    if total == N::zero() {
-        for i in 0..proportion.len() {
-            proportion[i] = N::zero();
-        }
-
-        return N::zero();
+    if total == 0 {
+        return 0;
     }
 
-    let mut remainder = numerator;
-
-    for i in 0..proportion.len() {
-        proportion[i] = (numerator * proportion[i]) / total;
-        remainder -= proportion[i];
+    for value in proportion.iter_mut() {
+        *value = numerator * *value / total;
     }
 
-    remainder
+    numerator - proportion.iter().sum::<u64>()
 }
 
 pub fn sorted_vec<T>(into_iter: impl IntoIterator<Item = T>) -> Vec<T>

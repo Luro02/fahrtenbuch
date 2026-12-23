@@ -108,7 +108,7 @@ async fn query_add_trip(db: &SqlitePool, data: TripData) -> anyhow::Result<()> {
         db,
         Trip {
             id: 0,
-            created_at: data.created_at.unwrap_or_else(|| Utc::now()),
+            created_at: data.created_at.unwrap_or_else(Utc::now),
             start: data.start as u64,
             end: data.end as u64,
             description: data.description.clone(),
@@ -122,19 +122,15 @@ async fn query_add_trip(db: &SqlitePool, data: TripData) -> anyhow::Result<()> {
     )
     .await?;
 
-    sqlx::query("insert into trips (created_at, start, end, description) values (?, ?, ?, ?)")
-        .bind(data.created_at.unwrap_or_else(|| Utc::now()))
-        .bind(data.start)
-        .bind(data.end)
-        .bind(data.description)
-        .execute(db)
-        .await?;
-
-    let (trip_id,): (i64,) = sqlx::query_as("select id from trips where start = ? and end = ?")
-        .bind(data.start)
-        .bind(data.end)
-        .fetch_one(db)
-        .await?;
+    let trip_id =
+        sqlx::query("insert into trips (created_at, start, end, description) values (?, ?, ?, ?)")
+            .bind(data.created_at.unwrap_or_else(Utc::now))
+            .bind(data.start)
+            .bind(data.end)
+            .bind(data.description)
+            .execute(db)
+            .await?
+            .last_insert_rowid();
 
     for user_id in data.users {
         sqlx::query("insert into trip_users (trip_id, user_id) values (?, ?)")

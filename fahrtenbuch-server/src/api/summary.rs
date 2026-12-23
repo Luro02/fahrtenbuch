@@ -37,20 +37,11 @@ pub struct SummaryResult {
     payments: HashMap<UserId, HashMap<UserId, i64>>,
 }
 
-macro_rules! min {
-    ($e:expr) => {
-        $e
-    };
-    ( $first:expr $(, $e:expr)+ ) => {
-        ::core::cmp::min($first, min!($($e),*))
-    };
-}
-
 fn calculate_payments(balances: HashMap<UserId, i64>) -> HashMap<UserId, HashMap<UserId, i64>> {
     // calculate the amount each user has to pay to whom to balance the expenses
     let mut payments = HashMap::new();
 
-    let sorted_balances: BTreeMap<UserId, i64> = BTreeMap::from_iter(balances.clone().into_iter());
+    let sorted_balances: BTreeMap<UserId, i64> = balances.into_iter().collect();
     // we need to keep track of the updated balances separately,
     // because we can't modify the balances while iterating over them
     let mut updated_balances = sorted_balances.clone();
@@ -74,7 +65,7 @@ fn calculate_payments(balances: HashMap<UserId, i64>) -> HashMap<UserId, HashMap
             let payment = payments_of_user.entry(user_to_pay).or_default();
 
             // either pay their full balance or the amount the user owes
-            *payment = min!(amount.abs(), their_balance);
+            *payment = amount.abs().min(their_balance);
             amount += *payment;
             updated_balances.insert(user_to_pay, their_balance - *payment);
 
@@ -136,18 +127,15 @@ pub async fn summary(
         .sum::<u64>();
 
     // calculate the distance driven by each user:
-    let distances = user_ids.iter().map(|id| {
-        trips
-            .iter()
-            .map(|trip| trip.distance_for(*id) as u64)
-            .sum::<u64>()
-    });
+    let distances = user_ids
+        .iter()
+        .map(|id| trips.iter().map(|trip| trip.distance_for(*id)).sum::<u64>());
 
     // the vec will be overwritten, the distances serve as weights for how much each user should pay
     let mut amount_to_pay = distances.collect::<Vec<_>>();
     // calculate the total distance driven by all users
     let total_distance = amount_to_pay.iter().sum::<u64>();
-    let remainder = utils::divide_proportionally(total_amount, amount_to_pay.as_mut());
+    let remainder = utils::divide_proportionally(total_amount, &mut amount_to_pay);
 
     // the user who drove the most should pay the remainder:
     let max_expense = *amount_to_pay.iter().max().unwrap();
@@ -161,13 +149,13 @@ pub async fn summary(
     let mut balances: HashMap<UserId, i64> = HashMap::new();
 
     // register the amount each user has to pay:
-    for (id, amount) in user_ids.iter().zip(amount_to_pay.into_iter()) {
+    for (id, amount) in user_ids.iter().zip(amount_to_pay) {
         *balances.entry(*id).or_default() -= amount as i64;
     }
 
     let prepaid = expenses
         .iter()
-        .map(|expense| expense.amount_for(user) as u64)
+        .map(|expense| expense.amount_for(user))
         .sum();
 
     // for each expense, add the amount to the balance of the users who prepaid them
@@ -176,7 +164,7 @@ pub async fn summary(
         for (amount, user_id) in
             utils::divide_equally(expense.amount as u64, expense.users.len() as u64)
                 // we need to sort the users to ensure that the balance is deterministic
-                .zip(utils::sorted_vec(expense.users.iter()).into_iter())
+                .zip(utils::sorted_vec(expense.users.iter()))
         {
             *balances.entry(*user_id).or_default() += amount as i64;
         }
