@@ -89,7 +89,11 @@ impl App {
             .with_graceful_shutdown(shutdown_signal(deletion_task.abort_handle()))
             .await?;
 
-        deletion_task.await??;
+        match deletion_task.await {
+            // the shutdown signal aborts the task
+            Err(e) if e.is_cancelled() => {}
+            result => result??,
+        }
 
         Ok(())
     }

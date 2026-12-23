@@ -18,9 +18,12 @@ fn env_or(name: &str, default: &str) -> String {
 
 #[tokio::main]
 async fn main() {
+    // the libraries log every call at the info level
+    let default_filters = "info,axum_login=warn,tracing::span=warn";
+
     color_backtrace::install();
     pretty_env_logger::formatted_builder()
-        .parse_filters(&env_or("RUST_APP_LOG", "trace"))
+        .parse_filters(&env_or("RUST_APP_LOG", default_filters))
         .init();
 
     if let Err(e) = run().await {
