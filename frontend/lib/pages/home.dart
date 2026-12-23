@@ -253,7 +253,7 @@ class _HomeState extends State<Home> {
                                 onPressed: () => Navigator.of(context).pop(),
                               ),
                             ),
-                            body: const AddTripForm(),
+                            body: const TripForm(),
                           ))).then((_) => _reload());
             },
             child: const Icon(Icons.add_location_alt_outlined),
@@ -276,7 +276,7 @@ class _HomeState extends State<Home> {
                                 onPressed: () => Navigator.of(context).pop(),
                               ),
                             ),
-                            body: const AddExpenseForm(),
+                            body: const ExpenseForm(),
                           ))).then((_) => _reload());
             },
             child: const Icon(Icons.euro_outlined),
