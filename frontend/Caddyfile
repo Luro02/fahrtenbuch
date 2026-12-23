@@ -9,7 +9,7 @@
 
 :80 {
     handle_path /api/* {
-        reverse_proxy http://backend:{$API_PORT}
+        reverse_proxy http://backend:{$API_PORT:3000}
     }
 
     handle {

@@ -1,34 +1,32 @@
-FROM debian:bookworm-slim
+FROM debian:trixie-slim AS build
 
-WORKDIR /app
-
-RUN apt-get update
-RUN apt-get install -y curl git unzip caddy
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl git unzip xz-utils
 
 # define variables
 ARG FLUTTER_SDK=/usr/local/flutter
 ARG FLUTTER_VERSION=3.50.4
-ARG APP=/app/
 
 # setup flutter:
-RUN git clone https://github.com/flutter/flutter.git $FLUTTER_SDK
-RUN cd $FLUTTER_SDK && git fetch && git checkout $FLUTTER_VERSION
+RUN git clone --depth 1 --branch $FLUTTER_VERSION https://github.com/flutter/flutter.git $FLUTTER_SDK
 
-ENV PATH="$FLUTTER_SDK/bin:$FLUTTER_SDK/bin/cache/dart-sdk/bin:${PATH}"
+ENV PATH="$FLUTTER_SDK/bin:${PATH}"
 
-RUN flutter doctor -v
+RUN flutter precache --web
 
-# copy flutter app to container:
-COPY . .
+WORKDIR /app
 
 # load dependencies
-RUN flutter clean
-RUN flutter pub get
-# run the build for the container, so the web sdk is downloaded
-RUN flutter build web --release
-# real build is done in the run.sh file
+COPY pubspec.yaml pubspec.lock ./
+RUN flutter pub get --enforce-lockfile
 
-RUN chmod +x /app/run.sh
+# caddy serves the app and the api on the same host, so a relative url is enough
+COPY . .
+RUN flutter build web --release --dart-define API_URL=/api
+
+FROM caddy:2-alpine AS final
+
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/build/web /srv
 
 EXPOSE 80
-ENTRYPOINT [ "/app/run.sh" ]
