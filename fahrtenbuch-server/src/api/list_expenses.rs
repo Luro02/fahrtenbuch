@@ -125,7 +125,7 @@ pub async fn list_expenses(
     auth_session: AuthSession,
     Query(options): Query<ListExpensesOptions>,
 ) -> ApiResult<Vec<Expense>> {
-    match query_options(auth_session.backend().db().await, options).await {
+    match query_options(auth_session.backend().db(), options).await {
         Ok(data) => ApiResult::ok(data),
         Err(e) => ApiResult::error(format!("Failed to list_expenses: {:?}", e)),
     }

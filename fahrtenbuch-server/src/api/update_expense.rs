@@ -62,7 +62,7 @@ pub async fn update_expense(
     auth_session: AuthSession,
     Json(data): Json<ExpenseData>,
 ) -> ApiResult<Option<()>> {
-    match query_update_expense(auth_session.backend().db().await, data).await {
+    match query_update_expense(auth_session.backend().db(), data).await {
         Ok(_) => ApiResult::empty(),
         Err(e) => ApiResult::error(format!("Failed to update expense: {:?}", e)),
     }

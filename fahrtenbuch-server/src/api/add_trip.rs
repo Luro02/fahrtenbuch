@@ -151,7 +151,7 @@ pub async fn add_trip(
     auth_session: AuthSession,
     Json(data): Json<TripData>,
 ) -> ApiResult<Option<()>> {
-    match query_add_trip(auth_session.backend().db().await, data).await {
+    match query_add_trip(auth_session.backend().db(), data).await {
         Ok(_) => ApiResult::empty(),
         Err(e) => ApiResult::error(format!("Failed to add_trip: {:?}", e)),
     }

@@ -109,7 +109,7 @@ pub async fn list_trips(
     auth_session: AuthSession,
     Query(options): Query<ListTripsOptions>,
 ) -> ApiResult<Vec<Trip>> {
-    match query_options(auth_session.backend().db().await, options).await {
+    match query_options(auth_session.backend().db(), options).await {
         Ok(data) => ApiResult::ok(data),
         Err(e) => ApiResult::error(format!("Failed to list_trips: {:?}", e)),
     }

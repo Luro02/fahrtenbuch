@@ -171,7 +171,7 @@ pub async fn update_trip(
     auth_session: AuthSession,
     Json(data): Json<TripData>,
 ) -> ApiResult<Option<()>> {
-    match query_update_trip(auth_session.backend().db().await, data).await {
+    match query_update_trip(auth_session.backend().db(), data).await {
         Ok(_) => ApiResult::empty(),
         Err(e) => ApiResult::error(format!("Failed to update trip: {:?}", e)),
     }

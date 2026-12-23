@@ -54,7 +54,7 @@ pub async fn add_expense(
     auth_session: AuthSession,
     Json(data): Json<ExpenseData>,
 ) -> ApiResult<Option<()>> {
-    match query_add_expense(auth_session.backend().db().await, data).await {
+    match query_add_expense(auth_session.backend().db(), data).await {
         Ok(_) => ApiResult::empty(),
         Err(e) => ApiResult::error(format!("Failed to add_trip: {:?}", e)),
     }

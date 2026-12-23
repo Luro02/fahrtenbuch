@@ -30,7 +30,7 @@ impl AuthBackend {
         Self { db }
     }
 
-    pub async fn db(&self) -> &SqlitePool {
+    pub fn db(&self) -> &SqlitePool {
         &self.db
     }
 
