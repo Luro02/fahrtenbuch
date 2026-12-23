@@ -28,7 +28,10 @@ class ComponentGroupDecoration extends StatelessWidget {
       child: Card(
         margin: EdgeInsets.zero,
         elevation: 0,
-        color: Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.3),
+        color: Theme.of(context)
+            .colorScheme
+            .surfaceContainerHighest
+            .withValues(alpha: 0.3),
         child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 20.0),
             child: Center(
@@ -233,7 +236,7 @@ class _TripFormState extends State<TripForm> {
                       users: _driverKey.currentState!.selectedItems)
                   .then((value) async {
                 // close the dialog
-                Navigator.pop(context);
+                if (context.mounted) Navigator.pop(context);
               }, onError: (error) {
                 _formKey.currentState?.fields['description']?.invalidate(error);
               });

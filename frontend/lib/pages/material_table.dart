@@ -24,7 +24,7 @@ class StylingController with ChangeNotifier {
           vertical: TableViewVerticalDividersStyle.symmetric(
             TableViewVerticalDividerStyle(
               wiggleOffset: verticalDividerWiggleOffset.value,
-              wigglesPerRow: verticalDividerWigglesPerRow.value,
+              wiggleCount: verticalDividerWigglesPerRow.value,
             ),
           ),
         ),
@@ -134,7 +134,7 @@ class _MaterialTableState extends State<MaterialTable>
           dividers: TableViewDividersStyle(
             vertical: TableViewVerticalDividersStyle.symmetric(
               TableViewVerticalDividerStyle(
-                  wigglesPerRow:
+                  wiggleCount:
                       stylingController.verticalDividerWigglesPerRow.value,
                   wiggleOffset:
                       stylingController.verticalDividerWiggleOffset.value),

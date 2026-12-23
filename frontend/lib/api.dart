@@ -85,10 +85,10 @@ class ApiSession {
     try {
       var result = await f(session);
       if (result.data["success"] == false) {
-        return Future.error(result.data["message"]);
+        return await Future.error(result.data["message"]);
       }
 
-      return Future.value(result.data["data"]);
+      return await Future.value(result.data["data"]);
     } on DioException catch (e) {
       debugPrint("Request failed: ${e.message}");
       return Future.error(e.message ?? "An error occurred");

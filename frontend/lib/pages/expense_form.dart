@@ -124,7 +124,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
                       users: _driverKey.currentState!.selectedItems)
                   .then((value) async {
                 // close the dialog
-                Navigator.pop(context);
+                if (context.mounted) Navigator.pop(context);
               }, onError: (error) {
                 _formKey.currentState?.fields['description']?.invalidate(error);
               });

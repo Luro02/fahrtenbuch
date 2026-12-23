@@ -88,6 +88,7 @@ class _LoginPageState extends State<LoginPage> {
                                 username: data["username"],
                                 password: data["password"])
                             .then((value) async {
+                          if (!context.mounted) return;
                           await Navigator.pushReplacement<void, void>(
                             context,
                             MaterialPageRoute<void>(
@@ -121,6 +122,7 @@ class _LoginPageState extends State<LoginPage> {
                                 username: data["username"],
                                 password: data["password"])
                             .then((value) async {
+                          if (!context.mounted) return;
                           await Navigator.pushReplacement<void, void>(
                             context,
                             MaterialPageRoute<void>(
