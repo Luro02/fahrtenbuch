@@ -66,7 +66,7 @@ class ApiSession {
       defaultValue: 'http://127.0.0.1:3000');
 
   String? deserializeDateTime(DateTime? dateTime) {
-    return dateTime != null ? "${dateTime.toIso8601String()}Z" : null;
+    return dateTime?.toUtc().toIso8601String();
   }
 
   Future<bool> get isLoggedIn async {
