@@ -1,78 +1,68 @@
-import 'dart:convert';
+import 'package:cookie_jar/cookie_jar.dart';
+import 'package:dio/dio.dart';
+import 'package:dio_cookie_manager/dio_cookie_manager.dart';
+import 'package:dio_smart_retry/dio_smart_retry.dart';
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fahrtenbuch/utils.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:dio/dio.dart';
-import 'package:dio_smart_retry/dio_smart_retry.dart';
-import 'package:cookie_jar/cookie_jar.dart';
-import 'package:dio_cookie_manager/dio_cookie_manager.dart';
-import 'package:memory_cache/memory_cache.dart';
-
-import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:material_ui/material_ui.dart';
 
 typedef UserId = int;
+typedef Json = Map<String, dynamic>;
 
-extension on MemoryCache {
-  T getOrInsertWith<T>(String key, T Function() f, {Duration? expiry}) {
-    if (!contains(key)) {
-      create(key, f(), expiry: expiry);
-    }
+/// An error whose message can be shown to the user.
+class ApiException implements Exception {
+  final String message;
 
-    return read(key)!;
-  }
+  const ApiException(this.message);
+
+  @override
+  String toString() => message;
 }
 
 class ApiSession {
   static final ApiSession _instance = ApiSession._internal();
+  static const _userCacheDuration = Duration(minutes: 30);
 
-  final session = Dio();
-  final cookieJar = PersistCookieJar();
-  final MemoryCache cache = MemoryCache();
+  final session = Dio(BaseOptions(
+    baseUrl: const String.fromEnvironment('API_URL'),
+    // the browser only sends the session cookie if this is set
+    extra: {"withCredentials": true},
+  ));
 
   UserId _userId = -1;
   String _username = "";
 
-  factory ApiSession() {
-    return _instance;
+  Map<UserId, String>? _users;
+  DateTime _usersFetchedAt = DateTime(0);
+
+  factory ApiSession() => _instance;
+
+  ApiSession._internal() {
+    session.interceptors.add(RetryInterceptor(
+      dio: session,
+      logPrint: debugPrint,
+      retryDelays: const [
+        Duration(seconds: 1),
+        Duration(seconds: 2),
+        Duration(seconds: 3),
+      ],
+    ));
+
+    // Browsers manage cookies themselves. Everywhere else it is enough to keep
+    // them in memory, because the app logs in again on every start.
+    if (!kIsWeb) {
+      session.interceptors.add(CookieManager(CookieJar()));
+    }
   }
 
   String get username => _username;
   UserId get userId => _userId;
 
-  ApiSession._internal() {
-    debugPrint("Base URL: $_baseUrl");
-    session.interceptors.add(RetryInterceptor(
-      dio: session,
-      logPrint: debugPrint, // specify log function (optional)
-      retries: 3, // retry count (optional)
-      retryDelays: const [
-        // set delays between retries (optional)
-        Duration(seconds: 1), // wait 1 sec before first retry
-        Duration(seconds: 2), // wait 2 sec before second retry
-        Duration(seconds: 3), // wait 3 sec before third retry
-      ],
-    ));
-
-    if (!kIsWeb) {
-      session.interceptors.add(CookieManager(cookieJar));
-    }
-
-    session.options.followRedirects = true;
-    session.options.extra["withCredentials"] = true;
-  }
-
-  String get _baseUrl => const String.fromEnvironment('API_URL',
-      defaultValue: 'http://127.0.0.1:3000');
-
-  String? deserializeDateTime(DateTime? dateTime) {
-    return dateTime?.toUtc().toIso8601String();
-  }
-
   Future<bool> get isLoggedIn async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    String? username = prefs.getString("username");
-    String? password = prefs.getString("password");
+    final prefs = await SharedPreferences.getInstance();
+    final username = prefs.getString("username");
+    final password = prefs.getString("password");
 
     if (username != null && password != null) {
       await login(username: username, password: password);
@@ -81,182 +71,134 @@ class ApiSession {
     return _userId != -1;
   }
 
-  Future<dynamic> _request(Future<Response<dynamic>> Function(Dio) f) async {
-    try {
-      var result = await f(session);
-      if (result.data["success"] == false) {
-        return await Future.error(result.data["message"]);
-      }
+  Future<dynamic> _request(String method, String path,
+      {Json? query, Json? body}) async {
+    debugPrint("$method $path");
 
-      return await Future.value(result.data["data"]);
+    final Response<dynamic> response;
+    try {
+      response = await session.request(path,
+          queryParameters: query, data: body, options: Options(method: method));
     } on DioException catch (e) {
       debugPrint("Request failed: ${e.message}");
-      return Future.error(e.message ?? "An error occurred");
+      throw ApiException(e.message ?? "An error occurred");
     }
+
+    if (response.data["success"] == false) {
+      throw ApiException(response.data["message"]);
+    }
+
+    return response.data["data"];
   }
 
-  Future<dynamic> _get(String path, {Map<String, dynamic>? json}) {
-    json?.removeWhere((key, value) => value == null);
-    debugPrint("GET: $_baseUrl/$path");
+  Future<dynamic> _get(String path, {Json? query}) =>
+      _request("GET", path, query: query);
 
-    return _request(
-        (session) => session.get("$_baseUrl/$path", queryParameters: json));
-  }
+  Future<dynamic> _post(String path, Json body) =>
+      _request("POST", path, body: body);
 
-  Future<dynamic> _post(String path, {Map<String, dynamic>? json}) {
-    json?.removeWhere((key, value) => value == null);
-    debugPrint("POST: $_baseUrl/$path");
+  /// The server expects timestamps in UTC.
+  Json _rangeQuery(DateTime? start, DateTime? end) => {
+        if (start != null) "start": start.toUtc().toIso8601String(),
+        if (end != null) "end": end.toUtc().toIso8601String(),
+      };
 
-    return _request(
-        (session) => session.post("$_baseUrl/$path", data: jsonEncode(json)));
-  }
-
-  Future<void> _postLogin(
+  Future<void> _authenticate(String path,
       {required String username, required String password}) async {
-    _username = username;
-    var userList = await listUsers();
-    _userId = userList.keys.firstWhere(
-        (element) => userList[element]?.toLowerCase() == username,
-        orElse: () => -1);
+    // the server ignores case and surrounding whitespace in usernames
+    final name = username.trim().toLowerCase();
+    await _post(path, {"username": name, "password": password});
 
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.setString("username", username);
+    // the list may not contain a user who has just registered
+    _users = null;
+    final users = await listUsers();
+    _userId = users.entries
+        .firstWhere((user) => user.value.toLowerCase() == name,
+            orElse: () => throw ApiException("Unknown user: $name"))
+        .key;
+    _username = name;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString("username", name);
     await prefs.setString("password", password);
   }
 
-  Future<void> register(
-      {required String username, required String password}) async {
-    await _post("register", json: {
-      "username": username,
-      "password": password,
-    });
+  Future<void> register({required String username, required String password}) =>
+      _authenticate("/register", username: username, password: password);
 
-    await _postLogin(username: username, password: password);
-  }
+  Future<void> login({required String username, required String password}) =>
+      _authenticate("/login", username: username, password: password);
 
-  Future<void> login(
-      {required String username, required String password}) async {
-    await _post("login", json: {
-      "username": username,
-      "password": password,
-    });
-
-    await _postLogin(username: username, password: password);
-  }
-
-  Future<void> logout() async {
-    await _get("logout");
-
-    _username = "";
-    _userId = -1;
-  }
-
+  /// The users rarely change, so successful responses are cached.
   Future<Map<UserId, String>> listUsers() async {
-    // the listUsers endpoint is called very often, so we cache the result to reduce the number of requests to the server
-    return cache.getOrInsertWith("list_users", () async {
-      List<dynamic> r = await _get("list_users");
+    final cached = _users;
+    if (cached != null &&
+        DateTime.now().difference(_usersFetchedAt) < _userCacheDuration) {
+      return cached;
+    }
 
-      return {for (var v in r) v[0]: v[1]};
-    }, expiry: const Duration(minutes: 30));
+    final List<dynamic> data = await _get("/list_users");
+    _usersFetchedAt = DateTime.now();
+    return _users = {for (final [id as int, name as String] in data) id: name};
   }
 
-  Future<String> usernameForId(UserId id) async {
-    return (await listUsers())[id]!;
+  Future<String> usernameForId(UserId id) async => (await listUsers())[id]!;
+
+  /// Lists the trips, those with the highest odometer value first.
+  Future<List<Json>> listTrips({DateTime? start, DateTime? end}) async {
+    final List<dynamic> data =
+        await _get("/list_trips", query: _rangeQuery(start, end));
+    return data.cast<Json>();
   }
 
-  Future<List<Map<String, dynamic>>> listTrips(
-      {DateTime? start, DateTime? end, List<UserId> users = const []}) async {
-    debugPrint("Listing trips: $start, $end, $users");
-    List<dynamic> r = await _get("list_trips", json: {
-      "start": deserializeDateTime(start),
-      "end": deserializeDateTime(end),
-      "users": users,
-    });
-
-    debugPrint("List trips: $r");
-
-    return Future.value(r.map((v) => Map<String, dynamic>.from(v)).toList());
-  }
-
-  // NOTE: we can not return null, because then the FutureBuilder waits forever for the data.
-  //       Therefore we use an empty map as a default value.
-  Future<Map<String, dynamic>> lastTrip() async {
-    debugPrint("Finding last trip");
-
-    Map<String, dynamic>? lastTrip;
-    for (var date in DateHelper.displayDates().values) {
-      List<Map<String, dynamic>> trips = await listTrips(
-        start: DateHelper.firstDayOfMonth(date),
-        end: DateHelper.lastDayOfMonth(date),
-      );
-
-      for (var trip in trips) {
-        if (lastTrip == null || trip["end"] > lastTrip["end"]) {
-          lastTrip = trip;
-        }
-      }
-
+  /// Returns the trip with the highest odometer value, or an empty map if there
+  /// is none. A null result would make the loader wait forever.
+  Future<Json> lastTrip() async {
+    // Usually there is a trip in the last few months, which is a lot cheaper
+    // than requesting all trips.
+    for (final month in DateHelper.displayDates().values) {
+      final (start, end) = DateHelper.monthRange(month);
+      final trips = await listTrips(start: start, end: end);
       if (trips.isNotEmpty) {
-        break;
+        return trips.first;
       }
     }
 
-    debugPrint("Returning last trip: $lastTrip");
-
-    return Future.value(lastTrip ?? {});
+    final trips = await listTrips();
+    return trips.isEmpty ? {} : trips.first;
   }
 
-  Future<List<Map<String, dynamic>>> listExpenses(
-      {DateTime? start, DateTime? end, List<UserId> users = const []}) async {
-    debugPrint(
-        "Listing expenses: ${start?.toIso8601String()}, ${end?.toIso8601String()}, $users");
-    var r = await _get("list_expenses", json: {
-      "start": deserializeDateTime(start),
-      "end": deserializeDateTime(end),
-      "users": users,
-    });
-
-    debugPrint("List expenses: $r");
-
-    return Future.value(
-        (r as List).map((v) => Map<String, dynamic>.from(v)).toList());
+  /// Lists the expenses, newest first.
+  Future<List<Json>> listExpenses({DateTime? start, DateTime? end}) async {
+    final List<dynamic> data =
+        await _get("/list_expenses", query: _rangeQuery(start, end));
+    return data.cast<Json>();
   }
 
   Future<void> addExpense(
-      {required double amount,
-      String? description,
-      required List<UserId> users}) async {
-    debugPrint("Adding expense: $amount, $description, $users");
-    await _post("add_expense", json: {
-      // conver to cents
-      "amount": (amount * 100).round(),
-      "description": description,
-      "users": users,
-    });
-  }
+          {required double amount,
+          String? description,
+          required List<UserId> users}) =>
+      _post("/add_expense", {
+        // convert to cents
+        "amount": (amount * 100).round(),
+        if (description != null) "description": description,
+        "users": users,
+      });
 
   Future<void> addTrip(
-      {required int start,
-      required int end,
-      String? description,
-      required List<UserId> users}) async {
-    debugPrint("Adding trip: $start, $end, $description, $users");
-    await _post("add_trip", json: {
-      "start": start,
-      "end": end,
-      "description": description,
-      "users": users,
-    });
-  }
+          {required int start,
+          required int end,
+          String? description,
+          required List<UserId> users}) =>
+      _post("/add_trip", {
+        "start": start,
+        "end": end,
+        if (description != null) "description": description,
+        "users": users,
+      });
 
-  Future<Map<String, dynamic>> summary(
-      {int? userId, DateTime? start, DateTime? end}) async {
-    var r = await _get("summary", json: {
-      "user": userId ?? _userId,
-      "start": deserializeDateTime(start),
-      "end": deserializeDateTime(end),
-    });
-
-    return Future.value(r);
-  }
+  Future<Json> summary({DateTime? start, DateTime? end}) async =>
+      await _get("/summary",
+          query: {"user": _userId, ..._rangeQuery(start, end)});
 }
