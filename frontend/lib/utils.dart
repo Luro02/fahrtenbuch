@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const mediumColDivider = SizedBox(height: 32);
 const smallColDivider = SizedBox(height: 16);

@@ -57,8 +57,7 @@ jobs:
         run: flutter pub get --enforce-lockfile
 
       - name: Analyze
-        # infos are not fatal until the switch to material_ui
-        run: flutter analyze --no-fatal-infos
+        run: flutter analyze
 
       - name: Run tests
         run: flutter test

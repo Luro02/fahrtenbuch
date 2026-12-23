@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
@@ -65,6 +65,13 @@ class SelectDriver extends StatefulWidget {
 
 class SelectDriverState extends State<SelectDriver> {
   List<UserId> selectedItems = [ApiSession().userId];
+  late final _lastSelected = ValueNotifier<int?>(selectedItems.last);
+
+  @override
+  void dispose() {
+    _lastSelected.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +90,7 @@ class SelectDriverState extends State<SelectDriver> {
             items: users.entries.map((entry) {
               String label = entry.value;
               int value = entry.key;
-              return DropdownMenuItem(
+              return DropdownItem(
                   value: value,
                   //disable default onTap to avoid closing menu when selecting an item
                   enabled: false,
@@ -98,6 +105,8 @@ class SelectDriverState extends State<SelectDriver> {
                         isSelected
                             ? selectedItems.remove(value)
                             : selectedItems.add(value);
+                        _lastSelected.value =
+                            selectedItems.isEmpty ? null : selectedItems.last;
                         //This rebuilds the StatefulWidget to update the button's text
                         setState(() {});
                         //This rebuilds the dropdownMenu Widget to update the check mark
@@ -107,7 +116,7 @@ class SelectDriverState extends State<SelectDriver> {
                   }));
             }).toList(),
             //Use last selected item as the current value so if we've limited menu height, it scroll to last item.
-            value: selectedItems.isEmpty ? null : selectedItems.last,
+            valueListenable: _lastSelected,
             // this needs to be added, otherwise the dropdown is disabled
             onChanged: (value) {},
             selectedItemBuilder: (context) {

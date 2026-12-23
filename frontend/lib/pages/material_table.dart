@@ -1,10 +1,15 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+// material_table_view still reads the theme of the material library in flutter
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as legacy;
+import 'package:material_ui/material_ui.dart';
 import 'package:material_table_view/default_animated_switcher_transition_builder.dart';
 import 'package:material_table_view/material_table_view.dart';
 import 'package:material_table_view/shimmer_placeholder_shade.dart';
 import 'package:material_table_view/table_view_typedefs.dart';
+
+import 'package:fahrtenbuch/constants.dart';
 
 class StylingController with ChangeNotifier {
   final verticalDividerWigglesPerRow = ValueNotifier<int>(1);
@@ -105,9 +110,16 @@ class _MaterialTableState extends State<MaterialTable>
           stops: const [.0, .45, .5, .95, 1],
           builder: (context, placeholderShade) => LayoutBuilder(
             builder: (context, constraints) {
-              return _buildBoxExample(
-                context,
-                placeholderShade,
+              // without this the table falls back to the light default theme
+              return legacy.Theme(
+                data: legacy.ThemeData(
+                  colorSchemeSeed: ColorSeed.baseColor.color,
+                  brightness: Brightness.dark,
+                ),
+                child: _buildBoxExample(
+                  context,
+                  placeholderShade,
+                ),
               );
             },
           ),

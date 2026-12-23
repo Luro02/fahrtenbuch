@@ -9,7 +9,7 @@ import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:memory_cache/memory_cache.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 typedef UserId = int;
 

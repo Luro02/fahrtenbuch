@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:fahrtenbuch/pages/material_table.dart';
 import 'package:fahrtenbuch/utils.dart';
