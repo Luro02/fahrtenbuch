@@ -27,10 +27,13 @@ pub struct TripData {
 }
 
 async fn query_update_trip(db: &SqlitePool, data: TripData) -> anyhow::Result<()> {
+    // take the write lock immediately, so nothing can change between the checks and the writes
+    let mut tx = db.begin_with("begin immediate").await?;
+
     let Some(current_trip_entry): Option<TripEntry> =
         sqlx::query_as("select * from trips where end = ?")
             .bind(data.original_end)
-            .fetch_optional(db)
+            .fetch_optional(&mut *tx)
             .await?
     else {
         return Err(anyhow::anyhow!(
@@ -49,7 +52,7 @@ async fn query_update_trip(db: &SqlitePool, data: TripData) -> anyhow::Result<()
         price: 0,
     };
 
-    current_trip.users = list_trip_users(db, [current_trip.id].into_iter())
+    current_trip.users = list_trip_users(&mut *tx, [current_trip.id].into_iter())
         .await?
         .into_iter()
         .map(|(_, user)| user)
@@ -62,7 +65,7 @@ async fn query_update_trip(db: &SqlitePool, data: TripData) -> anyhow::Result<()
 
         trip_before = sqlx::query_as("select * from trips where end = ?")
             .bind(original_start)
-            .fetch_optional(db)
+            .fetch_optional(&mut *tx)
             .await?;
     }
 
@@ -87,7 +90,7 @@ async fn query_update_trip(db: &SqlitePool, data: TripData) -> anyhow::Result<()
 
         trip_after = sqlx::query_as("select * from trips where start = ?")
             .bind(original_end)
-            .fetch_optional(db)
+            .fetch_optional(&mut *tx)
             .await?;
     }
 
@@ -114,7 +117,7 @@ async fn query_update_trip(db: &SqlitePool, data: TripData) -> anyhow::Result<()
     }
 
     validate_trip(
-        db,
+        &mut tx,
         current_trip.clone(),
         TripValidationConfig {
             disable_start_check: false,
@@ -128,7 +131,7 @@ async fn query_update_trip(db: &SqlitePool, data: TripData) -> anyhow::Result<()
         sqlx::query("update trips set end = ? where id = ?")
             .bind(end)
             .bind(id)
-            .execute(db)
+            .execute(&mut *tx)
             .await?;
     }
 
@@ -136,7 +139,7 @@ async fn query_update_trip(db: &SqlitePool, data: TripData) -> anyhow::Result<()
         sqlx::query("update trips set start = ? where id = ?")
             .bind(start)
             .bind(id)
-            .execute(db)
+            .execute(&mut *tx)
             .await?;
     }
 
@@ -145,24 +148,26 @@ async fn query_update_trip(db: &SqlitePool, data: TripData) -> anyhow::Result<()
         .bind(current_trip.end as i64)
         .bind(current_trip.description)
         .bind(current_trip.id)
-        .execute(db)
+        .execute(&mut *tx)
         .await?;
 
     // update the users associated with the trip:
     if !data.users.is_empty() {
         sqlx::query("delete from trip_users where trip_id = ?")
             .bind(current_trip.id)
-            .execute(db)
+            .execute(&mut *tx)
             .await?;
 
         for user_id in current_trip.users {
             sqlx::query("insert into trip_users (trip_id, user_id) values (?, ?)")
                 .bind(current_trip.id)
                 .bind(user_id)
-                .execute(db)
+                .execute(&mut *tx)
                 .await?;
         }
     }
+
+    tx.commit().await?;
 
     Ok(())
 }
@@ -174,5 +179,42 @@ pub async fn update_trip(
     match query_update_trip(auth_session.backend().db(), data).await {
         Ok(_) => ApiResult::empty(),
         Err(e) => ApiResult::error(format!("Failed to update trip: {:?}", e)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::utils::test_db;
+
+    use pretty_assertions::assert_eq;
+
+    // there is no user with the id 99
+    #[tokio::test]
+    async fn test_failed_update_changes_nothing() {
+        let db = test_db(&[
+            "insert into users values (1, 'a', '')",
+            "insert into trips values (1, '2024-03-01T10:00:00+00:00', 0, 10, null)",
+            "insert into trips values (2, '2024-03-02T10:00:00+00:00', 10, 20, null)",
+            "insert into trip_users values (1, 1), (2, 1)",
+        ])
+        .await;
+        // this also has to move the start of the second trip
+        let data = serde_json::json!({ "original_end": 10, "end": 15, "users": [99] });
+
+        let result = query_update_trip(&db, serde_json::from_value(data).unwrap()).await;
+        assert!(result.is_err());
+
+        let trips: Vec<(i64, i64)> = sqlx::query_as("select start, end from trips order by id")
+            .fetch_all(&db)
+            .await
+            .unwrap();
+        assert_eq!(vec![(0, 10), (10, 20)], trips);
+
+        let users: Vec<(i64, i64)> = sqlx::query_as("select * from trip_users order by trip_id")
+            .fetch_all(&db)
+            .await
+            .unwrap();
+        assert_eq!(vec![(1, 1), (2, 1)], users);
     }
 }

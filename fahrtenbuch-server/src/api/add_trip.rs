@@ -4,7 +4,7 @@ use axum::Json;
 
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqlitePool};
 
 use crate::api::trip::Trip;
 use crate::auth::{AuthSession, UserId};
@@ -32,7 +32,7 @@ pub struct TripValidationConfig {
 
 /// Ensures that the provided trip will be valid in the database.
 pub async fn validate_trip(
-    db: &SqlitePool,
+    db: &mut SqliteConnection,
     trip: Trip,
     config: TripValidationConfig,
 ) -> anyhow::Result<()> {
@@ -63,7 +63,7 @@ pub async fn validate_trip(
             sqlx::query_as("select id from trips where end = ? and id != ?")
                 .bind(trip.start as i64)
                 .bind(config.ignore_id.unwrap_or(-1))
-                .fetch_optional(db)
+                .fetch_optional(&mut *db)
                 .await?;
 
         if value.is_none() {
@@ -89,7 +89,7 @@ pub async fn validate_trip(
                 .bind(trip.start as i64)
                 .bind(trip.start as i64)
                 .bind(config.ignore_id.unwrap_or(-1))
-                .fetch_optional(db)
+                .fetch_optional(&mut *db)
                 .await?;
 
         if value.is_some() {
@@ -104,8 +104,11 @@ pub async fn validate_trip(
 }
 
 async fn query_add_trip(db: &SqlitePool, data: TripData) -> anyhow::Result<()> {
+    // take the write lock immediately, so nothing can change between the checks and the writes
+    let mut tx = db.begin_with("begin immediate").await?;
+
     validate_trip(
-        db,
+        &mut tx,
         Trip {
             id: 0,
             created_at: data.created_at.unwrap_or_else(Utc::now),
@@ -128,7 +131,7 @@ async fn query_add_trip(db: &SqlitePool, data: TripData) -> anyhow::Result<()> {
             .bind(data.start)
             .bind(data.end)
             .bind(data.description)
-            .execute(db)
+            .execute(&mut *tx)
             .await?
             .last_insert_rowid();
 
@@ -136,9 +139,11 @@ async fn query_add_trip(db: &SqlitePool, data: TripData) -> anyhow::Result<()> {
         sqlx::query("insert into trip_users (trip_id, user_id) values (?, ?)")
             .bind(trip_id)
             .bind(user_id)
-            .execute(db)
+            .execute(&mut *tx)
             .await?;
     }
+
+    tx.commit().await?;
 
     Ok(())
 }
@@ -150,5 +155,29 @@ pub async fn add_trip(
     match query_add_trip(auth_session.backend().db(), data).await {
         Ok(_) => ApiResult::empty(),
         Err(e) => ApiResult::error(format!("Failed to add_trip: {:?}", e)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::utils::test_db;
+
+    use pretty_assertions::assert_eq;
+
+    // there is no user with the id 99
+    #[tokio::test]
+    async fn test_failed_add_changes_nothing() {
+        let db = test_db(&["insert into users values (1, 'a', '')"]).await;
+        let data = serde_json::json!({ "start": 0, "end": 10, "users": [1, 99] });
+
+        let result = query_add_trip(&db, serde_json::from_value(data).unwrap()).await;
+        assert!(result.is_err());
+
+        let trips: Vec<(i64,)> = sqlx::query_as("select id from trips")
+            .fetch_all(&db)
+            .await
+            .unwrap();
+        assert_eq!(Vec::<(i64,)>::new(), trips);
     }
 }

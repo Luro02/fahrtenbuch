@@ -73,3 +73,21 @@ impl<DB: sqlx::Database> SqlBuilderExt<DB> for QueryBuilder<DB> {
         self.push("datetime(").push_bind(field).push(", 'utc')")
     }
 }
+
+/// Creates an empty in-memory database and executes the queries on it.
+#[cfg(test)]
+pub async fn test_db(queries: &[&'static str]) -> sqlx::SqlitePool {
+    // every connection to `:memory:` opens its own database
+    let db = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .unwrap();
+    sqlx::migrate!().run(&db).await.unwrap();
+
+    for query in queries {
+        sqlx::query(*query).execute(&db).await.unwrap();
+    }
+
+    db
+}

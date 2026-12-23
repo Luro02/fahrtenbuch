@@ -6,7 +6,7 @@ use axum_extra::extract::Query;
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use sqlx::prelude::FromRow;
-use sqlx::{QueryBuilder, SqlitePool};
+use sqlx::{QueryBuilder, SqliteExecutor, SqlitePool};
 
 use crate::api::price::PriceHistory;
 use crate::api::trip::Trip;
@@ -35,7 +35,7 @@ pub struct TripEntry {
 }
 
 pub async fn list_trip_users(
-    db: &SqlitePool,
+    db: impl SqliteExecutor<'_>,
     trip_ids: impl Iterator<Item = i64>,
 ) -> Result<Vec<(i64, UserId)>, AuthBackendError> {
     let mut users_builder = QueryBuilder::new("select trip_id, user_id from trip_users where ");
