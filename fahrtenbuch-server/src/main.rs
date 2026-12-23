@@ -2,6 +2,7 @@ mod api;
 mod app;
 mod auth;
 mod response;
+mod session_key;
 mod username;
 pub(crate) mod utils;
 

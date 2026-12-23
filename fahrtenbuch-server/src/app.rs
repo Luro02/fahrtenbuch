@@ -13,12 +13,12 @@ use tokio::net::ToSocketAddrs;
 use tokio::{signal, task::AbortHandle};
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
-use tower_sessions::cookie::Key;
 use tower_sessions::cookie::SameSite;
 use tower_sessions_sqlx_store::SqliteStore;
 
 use crate::api;
 use crate::auth::{self, AuthBackend};
+use crate::session_key;
 
 pub struct App {
     db: SqlitePool,
@@ -58,8 +58,8 @@ impl App {
                 .continuously_delete_expired(tokio::time::Duration::from_secs(60)),
         );
 
-        // Generate a cryptographic key to sign the session cookie.
-        let key = Key::generate();
+        // The key used to sign the session cookie, stored next to the database.
+        let key = session_key::load_or_create("session.key")?;
 
         let session_layer = SessionManagerLayer::new(session_store)
             .with_secure(true)
