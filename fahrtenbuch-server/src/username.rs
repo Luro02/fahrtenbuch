@@ -18,16 +18,14 @@ impl FromStr for Username {
 
 impl fmt::Display for Username {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.0.len() > 1 {
-            write!(
-                f,
-                "{}{}",
-                self.0[..1].to_uppercase(),
-                self.0[1..].to_lowercase()
-            )
-        } else {
-            write!(f, "{}", self.0.to_uppercase())
+        // the first character might be longer than one byte
+        let mut chars = self.0.chars();
+
+        if let Some(first) = chars.next() {
+            write!(f, "{}{}", first.to_uppercase(), chars.as_str())?;
         }
+
+        Ok(())
     }
 }
 
@@ -36,8 +34,8 @@ impl<'de> Deserialize<'de> for Username {
     where
         D: de::Deserializer<'de>,
     {
-        let s = <&str>::deserialize(deserializer)?;
-        Self::from_str(s).map_err(de::Error::custom)
+        let s = String::deserialize(deserializer)?;
+        Self::from_str(&s).map_err(de::Error::custom)
     }
 }
 
@@ -81,5 +79,34 @@ where
     // Required method
     fn type_info() -> <DB as sqlx::Database>::TypeInfo {
         String::type_info()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use pretty_assertions::assert_eq;
+
+    #[test]
+    fn test_display_capitalizes_first_letter() {
+        for (username, expected) in [
+            ("", ""),
+            ("a", "A"),
+            ("anna", "Anna"),
+            (" ANNA ", "Anna"),
+            ("ä", "Ä"),
+            ("änne", "Änne"),
+            ("jörg", "Jörg"),
+        ] {
+            let username: Username = username.parse().unwrap();
+            assert_eq!(expected, username.to_string());
+        }
+    }
+
+    #[test]
+    fn test_deserialize_escaped() {
+        let username: Username = serde_json::from_str(r#""\u00e4nne""#).unwrap();
+        assert_eq!("Änne", username.to_string());
     }
 }
