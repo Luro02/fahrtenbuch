@@ -134,29 +134,20 @@ pub async fn list_expenses(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::utils::test_db;
 
     use pretty_assertions::assert_eq;
-    use sqlx::sqlite::SqlitePoolOptions;
 
     /// Lists the ids and users of everything matching the query string.
     async fn list(query: &str) -> Vec<(i64, Vec<UserId>)> {
-        // every connection to `:memory:` opens its own database
-        let db = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect("sqlite::memory:")
-            .await
-            .unwrap();
-        sqlx::migrate!().run(&db).await.unwrap();
-        sqlx::raw_sql(
-            "insert into users values (1, 'a', ''), (2, 'b', ''), (3, 'c', '');
-             insert into expenses values (1, '2024-03-01T10:00:00+00:00', 100, null),
-                 (2, '2024-03-03T10:00:00+00:00', 100, null),
-                 (3, '2024-03-05T10:00:00+00:00', 100, null);
-             insert into expense_users values (1, 1), (1, 2), (2, 2), (3, 3);",
-        )
-        .execute(&db)
-        .await
-        .unwrap();
+        let db = test_db(&[
+            "insert into users values (1, 'a', ''), (2, 'b', ''), (3, 'c', '')",
+            "insert into expenses values (1, '2024-03-01T10:00:00+00:00', 100, null)",
+            "insert into expenses values (2, '2024-03-03T10:00:00+00:00', 100, null)",
+            "insert into expenses values (3, '2024-03-05T10:00:00+00:00', 100, null)",
+            "insert into expense_users values (1, 1), (1, 2), (2, 2), (3, 3)",
+        ])
+        .await;
 
         let uri = format!("/?{query}").parse().unwrap();
         let Query(options) = Query::try_from_uri(&uri).unwrap();

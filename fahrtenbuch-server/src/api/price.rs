@@ -82,22 +82,13 @@ impl PriceHistory {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::utils::test_db;
 
     use pretty_assertions::assert_eq;
-    use sqlx::sqlite::SqlitePoolOptions;
 
     /// Returns the price for driving 100km at the given date.
     async fn price(inserts: &[&'static str], date: &str) -> u64 {
-        // every connection to `:memory:` opens its own database
-        let db = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect("sqlite::memory:")
-            .await
-            .unwrap();
-        sqlx::migrate!().run(&db).await.unwrap();
-        for insert in inserts {
-            sqlx::query(*insert).execute(&db).await.unwrap();
-        }
+        let db = test_db(inserts).await;
 
         PriceHistory::load(&db)
             .await
