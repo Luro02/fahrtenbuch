@@ -92,7 +92,8 @@ async fn query_options(
 
     let trip_entries: Vec<ExpenseEntry> = builder.build_query_as().fetch_all(db).await?;
 
-    let mut users_builder = QueryBuilder::new("select expense_id, user_id from expense_users where ");
+    let mut users_builder =
+        QueryBuilder::new("select expense_id, user_id from expense_users where ");
 
     users_builder.push_in("expense_id", trip_entries.iter().map(|entry| entry.id));
 
