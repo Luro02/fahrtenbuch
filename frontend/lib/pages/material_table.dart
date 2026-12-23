@@ -51,13 +51,17 @@ class MaterialTable extends StatefulWidget {
   final Future<List<Object?>> Function(int row) future;
   final int numberOfRows;
 
+  /// Called when a row is held down.
+  final void Function(int row)? onLongPress;
+
   const MaterialTable(
       {super.key,
       this.columnWidth,
       this.minColumnWidth,
       required this.future,
       required this.columns,
-      required this.numberOfRows});
+      required this.numberOfRows,
+      this.onLongPress});
 
   @override
   State<MaterialTable> createState() => _MaterialTableState();
@@ -225,30 +229,37 @@ class _MaterialTableState extends State<MaterialTable>
       return null;
     }
 
+    Widget content = contentBuilder(
+      context,
+      (context, column) => Padding(
+        padding: stylingController.useRTL.value
+            ? const EdgeInsets.only(right: 8.0)
+            : const EdgeInsets.only(left: 8.0),
+        child: Align(
+          // fit: BoxFit.none,
+          alignment: stylingController.useRTL.value
+              ? Alignment.centerRight
+              : Alignment.centerLeft,
+          child: Text(
+            '${_rows[row]![column]}',
+            style: textStyle,
+            overflow: TextOverflow.clip,
+            maxLines: 2,
+            softWrap: true,
+          ),
+        ),
+      ),
+    );
+
+    final onLongPress = widget.onLongPress;
+    if (onLongPress != null) {
+      content = InkWell(onLongPress: () => onLongPress(row), child: content);
+    }
+
     return _wrapRow(
       Material(
         type: MaterialType.transparency,
-        child: contentBuilder(
-          context,
-          (context, column) => Padding(
-            padding: stylingController.useRTL.value
-                ? const EdgeInsets.only(right: 8.0)
-                : const EdgeInsets.only(left: 8.0),
-            child: Align(
-              // fit: BoxFit.none,
-              alignment: stylingController.useRTL.value
-                  ? Alignment.centerRight
-                  : Alignment.centerLeft,
-              child: Text(
-                '${_rows[row]![column]}',
-                style: textStyle,
-                overflow: TextOverflow.clip,
-                maxLines: 2,
-                softWrap: true,
-              ),
-            ),
-          ),
-        ),
+        child: content,
       ),
     );
   }

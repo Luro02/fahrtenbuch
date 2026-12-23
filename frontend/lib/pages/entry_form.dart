@@ -8,10 +8,35 @@ import 'package:fahrtenbuch/api.dart';
 import 'package:fahrtenbuch/loader.dart';
 import 'package:fahrtenbuch/utils.dart';
 
+/// Shows a form on its own page, which can be closed without saving.
+Future<void> openFormPage(BuildContext context,
+        {required String title, required Widget form}) =>
+    Navigator.push<void>(
+        context,
+        PageRouteBuilder(
+            fullscreenDialog: true,
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+            pageBuilder: (context, animation1, animation2) => Scaffold(
+                  appBar: AppBar(
+                    title: Text(title),
+                    centerTitle: false,
+                    leading: IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ),
+                  body: form,
+                )));
+
 /// The parts shared by the forms for trips and expenses: a description, the
 /// involved users and a button that saves the entry and closes the page.
 class EntryForm extends StatefulWidget {
   final String descriptionLabel;
+
+  /// The values of an existing entry, if one is being edited.
+  final String? initialDescription;
+  final List<UserId>? initialUsers;
 
   /// The space between the fields.
   final double spacing;
@@ -30,6 +55,8 @@ class EntryForm extends StatefulWidget {
     required this.spacing,
     required this.children,
     required this.onSave,
+    this.initialDescription,
+    this.initialUsers,
   });
 
   @override
@@ -81,15 +108,18 @@ class _EntryFormState extends State<EntryForm> {
       ...widget.children,
       FormBuilderTextField(
         name: 'description',
+        initialValue: widget.initialDescription,
         decoration: InputDecoration(
           labelText: widget.descriptionLabel,
           border: const OutlineInputBorder(),
         ),
-        validator: FormBuilderValidators.compose([
-          FormBuilderValidators.minLength(3, checkNullOrEmpty: false),
-        ]),
+        // an existing description may stay as it is, even if it is short
+        validator: (value) => value == widget.initialDescription
+            ? null
+            : FormBuilderValidators.minLength<String>(3,
+                checkNullOrEmpty: false)(value),
       ),
-      SelectDriver(key: _driverKey),
+      SelectDriver(key: _driverKey, initialUsers: widget.initialUsers),
     ];
 
     // Fully traverse this component group before moving on
@@ -130,14 +160,19 @@ class _EntryFormState extends State<EntryForm> {
 }
 
 class SelectDriver extends StatefulWidget {
-  const SelectDriver({super.key});
+  /// Selected at the start. Defaults to the logged in user.
+  final List<UserId>? initialUsers;
+
+  const SelectDriver({super.key, this.initialUsers});
 
   @override
   State<SelectDriver> createState() => SelectDriverState();
 }
 
 class SelectDriverState extends State<SelectDriver> {
-  List<UserId> selectedItems = [ApiSession().userId];
+  late final List<UserId> selectedItems = [
+    ...widget.initialUsers ?? [ApiSession().userId]
+  ];
   late final _lastSelected = ValueNotifier<int?>(selectedItems.last);
 
   @override

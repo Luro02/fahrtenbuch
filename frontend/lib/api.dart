@@ -168,6 +168,25 @@ class ApiSession {
     return trips.isEmpty ? {} : trips.first;
   }
 
+  /// The newest entries of the whole history. Like [lastTrip], this first tries
+  /// the last few months.
+  Future<List<Json>> _latest(
+      Future<List<Json>> Function({DateTime? start, DateTime? end}) list,
+      int count) async {
+    final result = <Json>[];
+    for (final month in DateHelper.displayDates().values) {
+      final (start, end) = DateHelper.monthRange(month);
+      result.addAll(await list(start: start, end: end));
+      if (result.length >= count) return result.sublist(0, count);
+    }
+
+    return (await list()).take(count).toList();
+  }
+
+  Future<List<Json>> latestTrips(int count) => _latest(listTrips, count);
+
+  Future<List<Json>> latestExpenses(int count) => _latest(listExpenses, count);
+
   /// Lists the expenses, newest first.
   Future<List<Json>> listExpenses({DateTime? start, DateTime? end}) async {
     final List<dynamic> data =
@@ -195,6 +214,35 @@ class ApiSession {
         "start": start,
         "end": end,
         if (description != null) "description": description,
+        "users": users,
+      });
+
+  /// The server identifies the trip by [originalEnd]. Changing [start] or [end]
+  /// also moves the end of the previous or the start of the next trip.
+  Future<void> updateTrip(
+          {required int originalEnd,
+          int? start,
+          int? end,
+          required String description,
+          required List<UserId> users}) =>
+      _post("/update_trip", {
+        "original_end": originalEnd,
+        if (start != null) "start": start,
+        if (end != null) "end": end,
+        "description": description,
+        "users": users,
+      });
+
+  Future<void> updateExpense(
+          {required int id,
+          double? amount,
+          required String description,
+          required List<UserId> users}) =>
+      _post("/update_expense", {
+        "id": id,
+        // convert to cents
+        if (amount != null) "amount": (amount * 100).round(),
+        "description": description,
         "users": users,
       });
 

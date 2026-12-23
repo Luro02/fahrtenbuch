@@ -8,6 +8,10 @@ const largeColDivider = SizedBox(height: 30);
 
 // ----
 
+/// Only this many of the newest trips and expenses can have their odometer
+/// values or amount edited, because rewriting the history is fragile.
+const editableEntries = 3;
+
 const rowDivider = SizedBox(width: 20);
 
 const tinySpacing = 3.0;

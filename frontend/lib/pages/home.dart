@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_expandable_fab/flutter_expandable_fab.dart';
 
+import 'package:fahrtenbuch/pages/entry_form.dart';
 import 'package:fahrtenbuch/pages/trip_form.dart';
 import 'package:fahrtenbuch/pages/expense_form.dart';
 import 'package:fahrtenbuch/pages/material_table.dart';
@@ -23,7 +24,14 @@ class SummaryWidget extends StatefulWidget {
   final DateTime start;
   final DateTime end;
 
-  const SummaryWidget({super.key, required this.start, required this.end});
+  /// Called after an entry may have been changed.
+  final VoidCallback onChanged;
+
+  const SummaryWidget(
+      {super.key,
+      required this.start,
+      required this.end,
+      required this.onChanged});
 
   @override
   State<SummaryWidget> createState() => _SummaryWidgetState();
@@ -166,7 +174,10 @@ class _SummaryWidgetState extends State<SummaryWidget> {
               smallColDivider,
               SizedBox(
                 height: 300,
-                child: TripsViewer(start: widget.start, end: widget.end),
+                child: TripsViewer(
+                    start: widget.start,
+                    end: widget.end,
+                    onClosed: widget.onChanged),
               ),
               largeColDivider,
               RichText(
@@ -179,7 +190,10 @@ class _SummaryWidgetState extends State<SummaryWidget> {
               smallColDivider,
               SizedBox(
                 height: 300,
-                child: ExpensesViewer(start: widget.start, end: widget.end),
+                child: ExpensesViewer(
+                    start: widget.start,
+                    end: widget.end,
+                    onClosed: widget.onChanged),
               ),
             ],
           );
@@ -224,6 +238,7 @@ class _HomeState extends State<Home> {
         child: SummaryWidget(
           start: start,
           end: end,
+          onChanged: _reload,
         ),
       )),
       floatingActionButtonLocation: ExpandableFab.location,
@@ -236,51 +251,17 @@ class _HomeState extends State<Home> {
         type: ExpandableFabType.up,
         children: [
           FloatingActionButton(
-            onPressed: () async {
-              Navigator.push(
-                  context,
-                  PageRouteBuilder(
-                      fullscreenDialog: true,
-                      transitionDuration: Duration.zero,
-                      reverseTransitionDuration: Duration.zero,
-                      pageBuilder: (context, animation1, animation2) =>
-                          Scaffold(
-                            appBar: AppBar(
-                              title: const Text('Neuen Eintrag erstellen'),
-                              centerTitle: false,
-                              leading: IconButton(
-                                icon: const Icon(Icons.close),
-                                onPressed: () => Navigator.of(context).pop(),
-                              ),
-                            ),
-                            body: const TripForm(),
-                          ))).then((_) => _reload());
-            },
+            onPressed: () => openFormPage(context,
+                    title: 'Neuen Eintrag erstellen', form: const TripForm())
+                .then((_) => _reload()),
             child: const Icon(Icons.add_location_alt_outlined),
           ),
           FloatingActionButton(
-            onPressed: () async {
-              Navigator.push(
-                  context,
-                  PageRouteBuilder(
-                      fullscreenDialog: true,
-                      transitionDuration: Duration.zero,
-                      reverseTransitionDuration: Duration.zero,
-                      pageBuilder: (context, animation1, animation2) =>
-                          Scaffold(
-                            appBar: AppBar(
-                              title: const Text('Neuen Betrag hinzufügen'),
-                              centerTitle: false,
-                              leading: IconButton(
-                                icon: const Icon(Icons.close),
-                                onPressed: () => Navigator.of(context).pop(),
-                              ),
-                            ),
-                            body: const ExpenseForm(),
-                          ))).then((_) => _reload());
-            },
+            onPressed: () => openFormPage(context,
+                    title: 'Neuen Betrag hinzufügen', form: const ExpenseForm())
+                .then((_) => _reload()),
             child: const Icon(Icons.euro_outlined),
-          )
+          ),
         ],
       ),
     );
