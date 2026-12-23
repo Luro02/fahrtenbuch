@@ -2,13 +2,12 @@ use std::str::FromStr;
 
 use axum::Router;
 use axum_login::{
-    login_required,
+    AuthManagerLayerBuilder, login_required,
     tower_sessions::{ExpiredDeletion, Expiry, SessionManagerLayer},
-    AuthManagerLayerBuilder,
 };
 use log::debug;
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use sqlx::SqlitePool;
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use time::Duration;
 use tokio::net::ToSocketAddrs;
 use tokio::{signal, task::AbortHandle};

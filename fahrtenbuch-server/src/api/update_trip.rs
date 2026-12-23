@@ -5,8 +5,8 @@ use axum::Json;
 use serde::Deserialize;
 use sqlx::SqlitePool;
 
-use crate::api::add_trip::{validate_trip, TripValidationConfig};
-use crate::api::list_trips::{list_trip_users, TripEntry};
+use crate::api::add_trip::{TripValidationConfig, validate_trip};
+use crate::api::list_trips::{TripEntry, list_trip_users};
 use crate::api::trip::Trip;
 use crate::auth::{AuthSession, UserId};
 use crate::response::ApiResult;

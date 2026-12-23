@@ -51,11 +51,7 @@ impl Expense {
                 .zip(sorted_users)
                 .find_map(
                     |(amount, uid)| {
-                        if uid == &user_id {
-                            Some(amount)
-                        } else {
-                            None
-                        }
+                        if uid == &user_id { Some(amount) } else { None }
                     },
                 )
                 .unwrap_or_default()

@@ -2,8 +2,8 @@ use std::error::Error;
 use std::fmt;
 use std::str::FromStr;
 
-use serde::{de, Deserialize};
-use serde::{ser, Serialize};
+use serde::{Deserialize, de};
+use serde::{Serialize, ser};
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Username(String);

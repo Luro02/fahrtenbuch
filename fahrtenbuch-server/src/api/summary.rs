@@ -5,9 +5,9 @@ use axum_extra::extract::Query;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::api::list_expenses::{list_expenses, ListExpensesOptions};
-use crate::api::list_trips::{list_trips, ListTripsOptions};
-use crate::api::list_users::{list_users, ListUsersOptions};
+use crate::api::list_expenses::{ListExpensesOptions, list_expenses};
+use crate::api::list_trips::{ListTripsOptions, list_trips};
+use crate::api::list_users::{ListUsersOptions, list_users};
 use crate::auth::{AuthSession, UserId};
 use crate::response::ApiResult;
 use crate::utils;

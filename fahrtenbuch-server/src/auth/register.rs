@@ -1,7 +1,7 @@
 use axum::Json;
 
-use super::login::login;
 use super::AuthBackendError;
+use super::login::login;
 use super::{AuthSession, RegistrationData};
 use crate::response::ApiResult;
 
