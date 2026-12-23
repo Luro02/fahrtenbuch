@@ -5,7 +5,7 @@ import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:dropdown_button2/dropdown_button2.dart';
 
 import 'package:fahrtenbuch/api.dart';
-import 'package:fahrtenbuch/api_widget.dart';
+import 'package:fahrtenbuch/loader.dart';
 import 'package:fahrtenbuch/utils.dart';
 
 class ComponentGroupDecoration extends StatelessWidget {
@@ -75,10 +75,10 @@ class SelectDriverState extends State<SelectDriver> {
 
   @override
   Widget build(BuildContext context) {
-    return ApiWidget(
-        future: ({required session}) => session.listUsers(),
+    return Loader(
+        load: ApiSession().listUsers,
         builder: (context, data) {
-          Map<UserId, String> users = data!;
+          Map<UserId, String> users = data;
 
           return DropdownButtonFormField2<int>(
             menuItemStyleData: const MenuItemStyleData(
@@ -160,8 +160,8 @@ class _TripFormState extends State<TripForm> {
         children: [
           // TODO: think of good navigation emojis, the arrow |-> for start and <-| was very good as well
           // For start it was called "Icons.start"
-          ApiWidget(
-              future: ({required session}) => session.lastTrip(),
+          Loader(
+              load: ApiSession().lastTrip,
               builder: (context, lastTrip) {
                 return Padding(
                     padding:
@@ -174,7 +174,7 @@ class _TripFormState extends State<TripForm> {
                         labelText: 'Kilometerstand Vorher',
                         border: OutlineInputBorder(),
                       ),
-                      initialValue: lastTrip?['end']?.toString() ?? '0',
+                      initialValue: lastTrip['end']?.toString() ?? '0',
                       keyboardType: TextInputType.number,
                       enabled: false,
                       validator: FormBuilderValidators.compose([

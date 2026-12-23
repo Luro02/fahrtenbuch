@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:fahrtenbuch/pages/material_table.dart';
 import 'package:fahrtenbuch/utils.dart';
 import 'package:fahrtenbuch/api.dart';
-import 'package:fahrtenbuch/api_widget.dart';
+import 'package:fahrtenbuch/loader.dart';
 
 class ExpensesViewer extends StatelessWidget {
   final DateTime start;
@@ -13,9 +13,8 @@ class ExpensesViewer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ApiWidget(
-      future: ({required session}) =>
-          session.listExpenses(start: start, end: end),
+    return Loader(
+      load: () => ApiSession().listExpenses(start: start, end: end),
       builder: (context, data) {
         debugPrint('data: $data');
         return MaterialTable(
@@ -33,7 +32,7 @@ class ExpensesViewer extends StatelessWidget {
             ];
           },
           columns: const ["Datum", "Betrag", "Beschreibung", "Nutzer"],
-          numberOfRows: data!.length,
+          numberOfRows: data.length,
         );
       },
     );

@@ -9,7 +9,7 @@ import 'package:fahrtenbuch/pages/trips_viewer.dart';
 import 'package:fahrtenbuch/pages/expenses_viewer.dart';
 import 'package:fahrtenbuch/utils.dart';
 import 'package:fahrtenbuch/api.dart';
-import 'package:fahrtenbuch/api_widget.dart';
+import 'package:fahrtenbuch/loader.dart';
 import 'package:fahrtenbuch/month_selector.dart';
 
 class Home extends StatefulWidget {
@@ -32,14 +32,13 @@ class SummaryWidget extends StatefulWidget {
 class _SummaryWidgetState extends State<SummaryWidget> {
   @override
   Widget build(BuildContext context) {
-    return ApiWidget(
-        future: ({required session}) =>
-            session.summary(start: widget.start, end: widget.end),
+    return Loader(
+        load: () => ApiSession().summary(start: widget.start, end: widget.end),
         builder: (context, summary) {
           final username = ApiSession().username.capitalize();
 
           debugPrint("Summary: $summary");
-          var balances = parseIntMap(summary!["balances"]);
+          var balances = parseIntMap(summary["balances"]);
           var payments = parseIntMap(summary["payments"])
               .map((key, value) => MapEntry(key, parseIntMap(value)));
 
@@ -193,6 +192,11 @@ class _HomeState extends State<Home> {
   DateTime end = DateHelper.monthRange(DateTime.now()).$2;
   Key _key = UniqueKey();
 
+  /// A new key discards the loaded data, so it is requested again.
+  void _reload() {
+    setState(() => _key = UniqueKey());
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -250,7 +254,7 @@ class _HomeState extends State<Home> {
                               ),
                             ),
                             body: const AddTripForm(),
-                          ))).then((_) => setState(() {}));
+                          ))).then((_) => _reload());
             },
             child: const Icon(Icons.add_location_alt_outlined),
           ),
@@ -273,7 +277,7 @@ class _HomeState extends State<Home> {
                               ),
                             ),
                             body: const AddExpenseForm(),
-                          ))).then((_) => setState(() {}));
+                          ))).then((_) => _reload());
             },
             child: const Icon(Icons.euro_outlined),
           )
