@@ -88,7 +88,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
                   border: OutlineInputBorder(),
                 ),
                 validator: FormBuilderValidators.compose([
-                  FormBuilderValidators.minLength(3, allowEmpty: true),
+                  FormBuilderValidators.minLength(3, checkNullOrEmpty: false),
                 ]),
               )),
           colDivider,

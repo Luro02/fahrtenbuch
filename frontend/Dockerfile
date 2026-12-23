@@ -7,7 +7,7 @@ RUN apt-get install -y curl git unzip caddy
 
 # define variables
 ARG FLUTTER_SDK=/usr/local/flutter
-ARG FLUTTER_VERSION=3.19.2
+ARG FLUTTER_VERSION=3.50.4
 ARG APP=/app/
 
 # setup flutter:

@@ -196,7 +196,7 @@ class _TripFormState extends State<TripForm> {
                   border: OutlineInputBorder(),
                 ),
                 validator: FormBuilderValidators.compose([
-                  FormBuilderValidators.minLength(3, allowEmpty: true),
+                  FormBuilderValidators.minLength(3, checkNullOrEmpty: false),
                 ]),
               )),
           smallColDivider,
